@@ -1,10 +1,13 @@
 # gunshi-pino
 
-> Gunshi plugin exposing for pino logger
+> Gunshi plugin exposing pino logger with debug-style filtering
 
-# Features
+## Features
 
-- consumers are expected to set a heirarchical name, ala `debug` when getting their logger
-- [`pino-filter`](https://github.com/pinojs/pino-filter) built-in for logging, for `debug` style filtering
-- optional configuration
-  - optional [`gunshi-c12`](https://github.com/rektide/gunshi-c12) plugin configuration
+- Hierarchical logger names ala `debug` module (`foo:bar:baz`)
+- `DEBUG=` env var support for debug-style filtering by default
+- Default ndjson output
+- Redaction support with contributions from other plugins and the app
+- Shared root logger across commands
+- Optional configuration
+  - Optional [`gunshi-c12`](https://github.com/rektide/gunshi-c12) plugin integration

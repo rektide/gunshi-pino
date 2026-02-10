@@ -1,22 +1,48 @@
 {
 	"name": "gunshi-pino",
-	"version": "1.0.0",
-	"description": "",
-	"main": "index.js",
+	"version": "0.1.0",
+	"description": "Gunshi plugin exposing pino logger with debug-style filtering",
+	"type": "module",
+	"main": "src/index.ts",
+	"exports": {
+		".": "./src/index.ts"
+	},
 	"scripts": {
-		"test": "echo \"Error: no test specified\" && exit 1"
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"check": "tsgo --noEmit"
 	},
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/rektide/gunshi-pino.git"
 	},
-	"keywords": [],
+	"keywords": [
+		"gunshi",
+		"pino",
+		"logger",
+		"cli",
+		"debug"
+	],
 	"author": "rektide de la faye",
 	"license": "MIT",
-	"type": "module",
 	"bugs": {
 		"url": "https://github.com/rektide/gunshi-pino/issues"
 	},
 	"homepage": "https://github.com/rektide/gunshi-pino#readme",
-	"module": "gunshi-pino.js"
+	"dependencies": {
+		"pino": "^9.0.0"
+	},
+	"peerDependencies": {
+		"gunshi": ">=0.27.0"
+	},
+	"optionalDependencies": {
+		"pino-pretty": "^11.0.0"
+	},
+	"devDependencies": {
+		"@types/node": "^25.2.2",
+		"@typescript/native-preview": "^7.0.0-dev.20250602",
+		"gunshi": "^0.28.0",
+		"typescript": "^5.0.0",
+		"vitest": "^3.0.0"
+	}
 }

@@ -27,6 +27,7 @@
 - Optional pretty printing for development
 - Optional [`gunshi-c12`](https://github.com/rektide/gunshi-c12) plugin integration
 - OpenTelemetry instrumentation support
+- Optional OpenTelemetry-compatible timestamp field (nanoseconds since Unix epoch)
 
 ## Install
 
@@ -158,6 +159,42 @@ Requires `@opentelemetry/sdk-node` and other OpenTelemetry packages to be instal
 pnpm add @opentelemetry/sdk-node
 ```
 
+### Timestamp Field
+
+Add an OpenTelemetry-compatible `timestamp` field (nanoseconds since Unix epoch) to all log entries:
+
+```typescript
+import pino from "gunshi-pino"
+
+// Use default hrtime.bigint implementation
+const plugin = pino({
+  timestamper: true
+})
+```
+
+Use the performance.now() implementation instead:
+
+```typescript
+import pino, { performanceTimestamp } from "gunshi-pino"
+
+const plugin = pino({
+  timestamper: performanceTimestamp
+})
+```
+
+Provide a custom timestamper function:
+
+```typescript
+import pino from "gunshi-pino"
+
+const plugin = pino({
+  timestamper: () => Date.now() * 1_000_000 // milliseconds to nanoseconds
+})
+```
+
+The timestamp format follows the OpenTelemetry logs specification:
+https://github.com/open-telemetry/opentelemetry-specification/tree/main/specification/logs/data-model.md
+
 ## API
 
 ### createPinoPlugin(options?)
@@ -185,6 +222,9 @@ interface PinoPluginOptions {
   opentelemetry?: {
     sdk: NodeSDK
   }
+
+  /** Add OpenTelemetry-compatible timestamp field (nanoseconds since epoch) */
+  timestamper?: (() => number) | boolean
 }
 ```
 

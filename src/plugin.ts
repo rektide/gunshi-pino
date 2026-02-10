@@ -3,9 +3,10 @@ import { PinoInstrumentation } from "@opentelemetry/instrumentation-pino"
 import { plugin } from "gunshi/plugin"
 import { parseDebugEnv, getLevelForName, type FilterMatcher } from "./filter.ts"
 import { type PinoPluginOptions, type PinoExtension, pluginId } from "./types.ts"
+import { hrtimeTimestamp } from "./timestamp.ts"
 
 export function createPinoPlugin(options: PinoPluginOptions = {}): ReturnType<typeof plugin> {
-	const { redactions = [], customLevels, pinoOptions = {}, pretty, debug, opentelemetry } = options
+	const { redactions = [], customLevels, pinoOptions = {}, pretty, debug, opentelemetry, timestamper } = options
 
 	const collectedRedactions = [...redactions]
 	let matchers: FilterMatcher[] = []
@@ -28,6 +29,15 @@ export function createPinoPlugin(options: PinoPluginOptions = {}): ReturnType<ty
 
 			if (collectedRedactions.length > 0) {
 				loggerOptions.redact = collectedRedactions
+			}
+
+			if (timestamper) {
+				const timestamperFn = timestamper === true ? hrtimeTimestamp : timestamper
+				loggerOptions.mixin = () => {
+					return {
+						timestamp: timestamperFn(),
+					}
+				}
 			}
 
 			let logger: pino.Logger

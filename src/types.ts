@@ -1,4 +1,5 @@
 import type pino from "pino"
+import type { Timestamper } from "./timestamp/types.ts"
 
 export interface PinoPluginOptions {
 	/** Redactions to apply, can be contributed by other plugins and the app */
@@ -21,6 +22,9 @@ export interface PinoPluginOptions {
 		/** The OpenTelemetry SDK instance to register instrumentation with */
 		sdk: any
 	}
+
+	/** Function to generate OpenTelemetry-compatible timestamp (nanoseconds since epoch) */
+	timestamper?: Timestamper | boolean
 }
 
 export interface PinoExtension {

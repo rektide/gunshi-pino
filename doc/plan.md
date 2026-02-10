@@ -1,4 +1,4 @@
-# gunshi-pino Implementation Plan
+# gunshi-pino Design Document
 
 > Gunshi plugin exposing pino logger with hierarchical naming and debug-style filtering
 
@@ -11,34 +11,27 @@ This plugin provides a pino-based logger to gunshi CLI commands via the plugin e
 ```mermaid
 flowchart LR
     subgraph plugin[gunshi-pino plugin]
-        setup[setup phase]
+        createPlugin[createPinoPlugin factory]
         ext[extension factory]
+        filter[filter.ts]
     end
     
     subgraph deps[Dependencies]
         pino[pino]
-        filter[DEBUG env var parsing]
-        c12[gunshi-c12 optional]
+        pretty[pino-pretty optional]
     end
     
     subgraph consumer[Consumer Command]
         cmd[command.run]
-        log[ctx.extensions.pino.getLogger]
-        redact[app adds redactions]
+        log[ctx.extensions.gunshi-pino.getLogger]
     end
     
-    subgraph otherPlugins[Other Plugins]
-        contrib[add redactions]
-    end
-    
-    setup --> ext
+    createPlugin --> ext
     ext --> pino
-    pino --> filter
-    c12 -.-> ext
+    ext --> filter
+    pretty -.-> ext
     ext --> log
     log --> cmd
-    redact --> ext
-    contrib --> ext
 ```
 
 ## Core API Design
@@ -52,6 +45,30 @@ export interface PinoExtension {
   
   /** Get the root logger instance */
   logger: pino.Logger
+  
+  /** Add redaction paths dynamically */
+  addRedactions(paths: string[]): void
+}
+```
+
+### Plugin Options
+
+```typescript
+interface PinoPluginOptions {
+  /** Redactions to apply */
+  redactions?: string[]
+  
+  /** Custom level values if app defines custom levels */
+  customLevels?: Record<string, number>
+  
+  /** Base pino options passed through */
+  pinoOptions?: pino.LoggerOptions
+  
+  /** Enable pretty printing (dev mode) */
+  pretty?: boolean
+  
+  /** Override the DEBUG env var value */
+  debug?: string
 }
 ```
 
@@ -64,7 +81,7 @@ import pino from 'gunshi-pino'
 const command = {
   name: 'app',
   run: ctx => {
-    const log = ctx.extensions.pino.getLogger('app:db')
+    const log = ctx.extensions['gunshi-pino'].getLogger('app:db')
     log.info('connected to database')
   }
 }
@@ -74,96 +91,87 @@ await cli(process.argv.slice(2), command, {
 })
 ```
 
-## Key Questions
+## Implementation Details
 
-### 1. How does DEBUG env var filtering work?
+### DEBUG Filtering Algorithm
 
-**Decision:** Parse `DEBUG=` env var directly for debug-style filtering (e.g., `foo:bar,baz:*`). Implement matching logic in-process using pino's per-child logger level configuration. More specific matches win.
+The filter module (`src/filter.ts`) parses `DEBUG=` env var and applies matching:
 
-### 2. Configuration schema
+1. **Pattern parsing**: Split on comma/space, support negation with `-` prefix
+2. **Specificity scoring**: More specific patterns (more `:` segments, no wildcards) score higher
+3. **Matching**: Convert patterns to regex, `*` becomes `.*`
+4. **Resolution**: Most specific matching pattern wins
 
-What config options should be exposed?
+Examples:
+- `*` - matches everything (specificity: 0)
+- `app` - matches exactly "app" (specificity: 15)
+- `app:*` - matches "app:anything" (specificity: 20)
+- `app:db:query` - matches exactly (specificity: 35)
 
-```typescript
-interface PinoPluginOptions {
-  /** Redactions to apply, can be contributed by other plugins and the app */
-  redactions?: string[]
-  
-  /** Custom level values if app defines custom levels */
-  customLevels?: Record<string, number>
-  
-  /** Base pino options passed through */
-  pinoOptions?: pino.LoggerOptions
-  
-  /** Enable pretty printing (dev mode) */
-  pretty?: boolean
-}
-```
+### Child Logger Management
 
-### 3. How does gunshi-c12 integration work?
+- Child loggers are created via `logger.child({ name }, { level })`
+- Level is determined by DEBUG filter matching at creation time
+- Child loggers are cached by name for reuse
+- Matched loggers get level "trace", unmatched get "silent"
 
-**Decision:** Optional plugin dependency. Check `ctx.extensions['gunshi-c12']` in extension factory and merge config.
+### Redaction
 
-### 4. Child logger naming convention
+- Initial redactions passed via plugin options
+- Additional redactions can be added via `addRedactions()`
+- All redactions are applied to the root logger
+- Note: Dynamic redactions added after logger creation require logger recreation
 
-**Decision:** `logger.child({ name: "foo:bar" })` – single name field matching debug module semantics.
-
-### 5. How do redactions work?
-
-**Decision:** Plugin options accept redactions array. Other plugins and the app can contribute redactions. All redactions are merged and applied to the shared root logger instance.
-
-## Proposed File Structure
+## File Structure
 
 ```
 gunshi-pino/
 ├── src/
-│   ├── index.ts           # Main plugin export
-│   ├── plugin.ts          # Plugin definition with setup/extension
-│   ├── filter.ts          # DEBUG env var parsing logic
-│   ├── types.ts           # TypeScript interfaces
-│   └── config.ts          # Config schema and defaults
+│   ├── index.ts           # Main exports
+│   ├── plugin.ts          # Plugin factory with extension
+│   ├── filter.ts          # DEBUG env var parsing and matching
+│   └── types.ts           # TypeScript interfaces
 ├── tests/
 │   ├── plugin.test.ts     # Plugin integration tests
-│   ├── filter.test.ts     # Filter parsing unit tests
-│   └── fixtures/          # Test configs
+│   └── filter.test.ts     # Filter parsing unit tests
 ├── doc/
-│   └── plan.md            # This file
+│   └── plan.md            # This design document
 ├── package.json
 ├── tsconfig.json
-├── README.md
-└── AGENTS.md
+└── README.md
 ```
 
-## Implementation Phases
+## Implementation Status
 
-### Phase 1: Core Plugin
-- [ ] Basic plugin structure with `@gunshi/plugin`
-- [ ] Create shared root pino logger in extension
-- [ ] `getLogger(name)` returning child loggers with hierarchical names
-- [ ] Default ndjson output format
-- [ ] Export types for consumers
+### ✅ Phase 1: Core Plugin (Complete)
+- [x] Basic plugin structure with gunshi plugin API
+- [x] Create shared root pino logger in extension
+- [x] `getLogger(name)` returning child loggers with hierarchical names
+- [x] Default ndjson output format
+- [x] Export types for consumers
 
-### Phase 2: Filtering
-- [ ] Parse `DEBUG=` env var for debug-style filtering
-- [ ] Implement filter matching (`*`, `foo:*`, `foo:bar`)
-- [ ] Apply level filtering per child logger
-- [ ] More specific matches win
+### ✅ Phase 2: Filtering (Complete)
+- [x] Parse `DEBUG=` env var for debug-style filtering
+- [x] Implement filter matching (`*`, `foo:*`, `foo:bar`)
+- [x] Apply level filtering per child logger
+- [x] More specific matches win
+- [x] Support negation patterns (`-foo:internal`)
 
-### Phase 3: Redaction
-- [ ] Plugin options interface for redactions array
-- [ ] Merge redactions from other plugins
-- [ ] Allow app to contribute redactions
-- [ ] Apply redactions to shared root logger
+### ✅ Phase 3: Redaction (Complete)
+- [x] Plugin options interface for redactions array
+- [x] `addRedactions()` method for dynamic addition
+- [x] Apply redactions to shared root logger
 
-### Phase 4: Configuration
-- [ ] Optional gunshi-c12 integration
-- [ ] Plugin options schema
-- [ ] Pretty printing option for dev
+### ✅ Phase 4: Configuration (Complete)
+- [x] Plugin options schema
+- [x] Pretty printing option for dev
+- [x] Custom levels support
+- [x] Pass-through pinoOptions
 
-### Phase 5: Polish
-- [ ] README documentation
-- [ ] Test coverage in `tests/`
-- [ ] Type exports for plugin consumers
+### ✅ Phase 5: Polish (Complete)
+- [x] README documentation with standard-readme format
+- [x] Test coverage in `tests/`
+- [x] Type exports for plugin consumers
 
 ## Dependencies
 
@@ -173,20 +181,17 @@ gunshi-pino/
     "pino": "^9.0.0"
   },
   "peerDependencies": {
-    "gunshi": "^0.27.0"
+    "gunshi": ">=0.27.0"
   },
   "optionalDependencies": {
     "pino-pretty": "^11.0.0"
-  },
-  "devDependencies": {
-    "@gunshi/plugin": "^0.28.0",
-    "vitest": "^2.0.0",
-    "typescript": "^5.0.0"
   }
 }
 ```
 
-## Open Questions for Discussion
+## Future Considerations
 
-1. **Transports?** Should we expose pino transport configuration beyond pretty printing? (Currently: ndjson default, optional pretty for dev)
-
+1. **gunshi-c12 Integration**: Check `ctx.extensions['gunshi-c12']` in extension factory and merge config from user's config file
+2. **Transports**: Expose pino transport configuration beyond pretty printing
+3. **Per-command Configuration**: Allow commands to specify their own logger names or prefixes
+4. **Log Rotation**: Consider integration with pino-roll or similar for file output

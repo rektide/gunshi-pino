@@ -15,6 +15,12 @@ export interface PinoPluginOptions {
 
 	/** Override the DEBUG env var value */
 	debug?: string
+
+	/** Enable OpenTelemetry instrumentation (optional) */
+	opentelemetry?: {
+		/** The OpenTelemetry SDK instance to register instrumentation with */
+		sdk: any
+	}
 }
 
 export interface PinoExtension {

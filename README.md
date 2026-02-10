@@ -26,6 +26,7 @@
 - Shared root logger across commands
 - Optional pretty printing for development
 - Optional [`gunshi-c12`](https://github.com/rektide/gunshi-c12) plugin integration
+- OpenTelemetry instrumentation support
 
 ## Install
 
@@ -130,6 +131,33 @@ Requires `pino-pretty` to be installed:
 pnpm install pino-pretty
 ```
 
+### OpenTelemetry Integration
+
+Enable OpenTelemetry instrumentation for distributed tracing:
+
+```typescript
+import pino from "gunshi-pino"
+import { NodeSDK } from "@opentelemetry/sdk-node"
+
+const sdk = new NodeSDK({
+  // ... other OTEL configuration
+})
+
+await sdk.start()
+
+const plugin = pino({
+  opentelemetry: {
+    sdk
+  }
+})
+```
+
+Requires `@opentelemetry/sdk-node` and other OpenTelemetry packages to be installed:
+
+```sh
+pnpm add @opentelemetry/sdk-node
+```
+
 ## API
 
 ### createPinoPlugin(options?)
@@ -140,18 +168,23 @@ Creates the gunshi-pino plugin.
 interface PinoPluginOptions {
   /** Redaction paths to apply */
   redactions?: string[]
-  
+
   /** Custom log levels */
   customLevels?: Record<string, number>
-  
+
   /** Base pino options */
   pinoOptions?: pino.LoggerOptions
-  
+
   /** Enable pretty printing */
   pretty?: boolean
-  
+
   /** Override DEBUG env var */
   debug?: string
+
+  /** OpenTelemetry instrumentation */
+  opentelemetry?: {
+    sdk: NodeSDK
+  }
 }
 ```
 

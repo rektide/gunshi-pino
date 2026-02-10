@@ -1,10 +1,11 @@
 import pino from "pino"
+import { PinoInstrumentation } from "@opentelemetry/instrumentation-pino"
 import { plugin } from "gunshi/plugin"
 import { parseDebugEnv, getLevelForName, type FilterMatcher } from "./filter.ts"
 import { type PinoPluginOptions, type PinoExtension, pluginId } from "./types.ts"
 
-export function createPinoPlugin(options: PinoPluginOptions = {}) {
-	const { redactions = [], customLevels, pinoOptions = {}, pretty, debug } = options
+export function createPinoPlugin(options: PinoPluginOptions = {}): ReturnType<typeof plugin> {
+	const { redactions = [], customLevels, pinoOptions = {}, pretty, debug, opentelemetry } = options
 
 	const collectedRedactions = [...redactions]
 	let matchers: FilterMatcher[] = []
@@ -41,6 +42,11 @@ export function createPinoPlugin(options: PinoPluginOptions = {}) {
 				logger = pino(loggerOptions, transport)
 			} else {
 				logger = pino(loggerOptions)
+			}
+
+			if (opentelemetry) {
+				const instrumentation = new PinoInstrumentation()
+				opentelemetry.sdk.register(instrumentation)
 			}
 
 			const childLoggers = new Map<string, pino.Logger>()

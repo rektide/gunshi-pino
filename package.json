@@ -30,6 +30,7 @@
 	},
 	"homepage": "https://github.com/rektide/gunshi-pino#readme",
 	"dependencies": {
+		"@opentelemetry/instrumentation-pino": "^0.57.0",
 		"pino": "^9.0.0"
 	},
 	"peerDependencies": {
